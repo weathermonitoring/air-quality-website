@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Air Quality Dashboard</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0b1522;
+      --panel: #132235;
+      --panel-alt: #1b2c42;
+      --header: #0b6d83;
+      --line: #2f465f;
+      --text: #ffffff;
+      --subtext: #c5d0dc;
+      --accent: #48dfff;
+      --good: #42d96b;
+      --warn: #ffd84d;
+      --orange: #ff9f40;
+      --bad: #ff4d4d;
+      --purple: #d14dff;
+      --barbg: #243546;
+      --footer: #25415b;
+      --shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(72,223,255,0.08), transparent 20%),
+        linear-gradient(160deg, #07111b 0%, #0b1522 50%, #07111b 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .dashboard {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    .frame {
+      background: rgba(9, 16, 26, 0.75);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 28px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    .topbar {
+      background: var(--header);
+      border: 2px solid var(--accent);
+      border-radius: 14px;
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      margin-bottom: 14px;
+      box-shadow: inset 0 0 18px rgba(72,223,255,0.08);
+    }
+
+    .status-strip {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      min-height: 70px;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr;
+      gap: 12px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .label {
+      font-size: 12px;
+      color: var(--subtext);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      min-width: 54px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 92px;
+      height: 28px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.18);
+      font-size: 12px;
+      font-weight: 700;
+      color: #111;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      transition: all 0.25s ease;
+    }
+
+    .good { background: var(--good); color: #07110a; }
+    .warn { background: var(--warn); color: #201800; }
+    .orange { background: var(--orange); color: #2a1200; }
+    .bad { background: var(--bad); color: #fff; }
+    .purple { background: var(--purple); color: #fff; }
+    .neutral { background: #55697c; color: #fff; }
+
+    .wifi-group {
+      align-items: center;
+    }
+
+    .wifi-indicator {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 10px;
+      min-height: 28px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.14);
+      transition: all 0.3s ease;
+    }
+
+    .wifi-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 20px;
+    }
+
+    .wifi-bar {
+      display: block;
+      width: 5px;
+      border-radius: 999px;
+      background: #5f7287;
+      transition: all 0.3s ease;
+      opacity: 0.35;
+    }
+
+    .wifi-bar.bar1 { height: 6px; }
+    .wifi-bar.bar2 { height: 10px; }
+    .wifi-bar.bar3 { height: 14px; }
+    .wifi-bar.bar4 { height: 18px; }
+
+    .wifi-text {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .wifi-indicator.online .wifi-bar {
+      background: var(--good);
+      opacity: 1;
+      box-shadow: 0 0 10px rgba(66, 217, 107, 0.45);
+    }
+
+    .wifi-indicator.online .wifi-text {
+      color: var(--good);
+    }
+
+    .wifi-indicator.offline .wifi-bar {
+      background: #607387;
+      opacity: 0.25;
+      box-shadow: none;
+    }
+
+    .wifi-indicator.offline .wifi-text {
+      color: #b8c4d1;
+    }
+
+    .wifi-indicator.error .wifi-bar {
+      background: var(--bad);
+      opacity: 0.9;
+      box-shadow: 0 0 10px rgba(255, 77, 77, 0.35);
+    }
+
+    .wifi-indicator.error .wifi-text {
+      color: var(--bad);
+    }
+
+    .wifi-indicator.connecting .wifi-bar {
+      background: var(--warn);
+      opacity: 0.35;
+      animation: wifiPulse 1s infinite ease-in-out;
+    }
+
+    .wifi-indicator.connecting .bar1 { animation-delay: 0s; }
+    .wifi-indicator.connecting .bar2 { animation-delay: 0.12s; }
+    .wifi-indicator.connecting .bar3 { animation-delay: 0.24s; }
+    .wifi-indicator.connecting .bar4 { animation-delay: 0.36s; }
+
+    .wifi-indicator.connecting .wifi-text {
+      color: var(--warn);
+    }
+
+    @keyframes wifiPulse {
+      0%, 100% {
+        opacity: 0.25;
+        transform: scaleY(0.9);
+      }
+      50% {
+        opacity: 1;
+        transform: scaleY(1.08);
+      }
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::after {
+      content: '';
+      position: absolute;
+      right: -30px;
+      bottom: -40px;
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(72,223,255,0.08), transparent 70%);
+      pointer-events: none;
+    }
+
+    .card-title {
+      color: var(--accent);
+      font-size: 24px;
+      font-weight: 800;
+      margin: 0;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+      position: relative;
+      z-index: 1;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .value-block {
+      background: rgba(255,255,255,0.02);
+      border-radius: 12px;
+      padding: 12px;
+      min-height: 84px;
+      border: 1px solid rgba(255,255,255,0.04);
+    }
+
+    .value-label {
+      color: var(--subtext);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 12px;
+    }
+
+    .value-text {
+      font-size: 30px;
+      font-weight: 800;
+      line-height: 1.1;
+      word-break: break-word;
+    }
+
+    .status-row,
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .status-row .value-label,
+    .bar-row .value-label {
+      min-width: 52px;
+      margin-bottom: 0;
+    }
+
+    .bar-wrap {
+      flex: 1;
+    }
+
+    .bar {
+      width: 100%;
+      height: 18px;
+      background: var(--barbg);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px;
+      overflow: hidden;
+      box-shadow: inset 0 0 12px rgba(0,0,0,0.25);
+    }
+
+    .fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.4s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .fill::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
+      transform: translateX(-100%);
+      animation: shimmer 2.1s linear infinite;
+    }
+
+    @keyframes shimmer {
+      to {
+        transform: translateX(100%);
+      }
+    }
+
+    .fill.good { background: var(--good); }
+    .fill.warn { background: var(--warn); }
+    .fill.orange { background: var(--orange); }
+    .fill.bad { background: var(--bad); }
+    .fill.purple { background: var(--purple); }
+    .fill.neutral { background: #71859b; }
+
+    .climate-card {
+      background: var(--panel-alt);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .climate-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 120px;
+      gap: 14px;
+      align-items: end;
+    }
+
+    .footer {
+      height: 6px;
+      background: var(--footer);
+      border-radius: 999px;
+    }
+
+    .small-note {
+      color: var(--subtext);
+      text-align: center;
+      font-size: 12px;
+      margin-top: 12px;
+    }
+
+    .last-update-live {
+      animation: flashUpdate 0.6s ease;
+    }
+
+    @keyframes flashUpdate {
+      0% {
+        color: var(--accent);
+        text-shadow: 0 0 10px rgba(72,223,255,0.5);
+      }
+      100% {
+        color: var(--subtext);
+        text-shadow: none;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .main-grid,
+      .climate-grid,
+      .status-strip {
+        grid-template-columns: 1fr;
+      }
+
+      .topbar {
+        font-size: 22px;
+      }
+
+      .value-text {
+        font-size: 24px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 12px;
+      }
+
+      .topbar {
+        font-size: 18px;
+        min-height: 58px;
+      }
+
+      .row {
+        grid-template-columns: 1fr;
+      }
+
+      .status-row,
+      .bar-row {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .status-row .value-label,
+      .bar-row .value-label {
+        min-width: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="dashboard">
+    <div class="frame">
+      <div class="topbar">AIR QUALITY DASHBOARD</div>
+
+      <div class="status-strip">
+        <div class="status-group">
+          <div class="label">System</div>
+          <div id="systemBadge" class="badge warn">WARMING UP</div>
+        </div>
+
+        <div class="status-group wifi-group">
+          <div class="label">WiFi</div>
+
+          <div id="wifiIndicator" class="wifi-indicator offline">
+            <div class="wifi-bars">
+              <span class="wifi-bar bar1"></span>
+              <span class="wifi-bar bar2"></span>
+              <span class="wifi-bar bar3"></span>
+              <span class="wifi-bar bar4"></span>
+            </div>
+            <span id="wifiText" class="wifi-text">OFFLINE</span>
+          </div>
+        </div>
+
+        <div class="status-group">
+          <div class="label">MQTT</div>
+          <div id="mqttBadge" class="badge neutral">OFFLINE</div>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <div class="card">
+          <div class="card-title">MQ135 GAS</div>
+
+          <div class="row">
+            <div class="value-block">
+              <div class="value-label">Raw</div>
+              <div id="mqRaw" class="value-text">-----</div>
+            </div>
+
+            <div class="value-block">
+              <div class="value-label">Voltage</div>
+              <div id="mqVolt" class="value-text">--.-- V</div>
+            </div>
+          </div>
+
+          <div class="status-row">
+            <div class="value-label">Status</div>
+            <div id="mqStatus" class="badge neutral">--------</div>
+          </div>
+
+          <div class="bar-row">
+            <div class="value-label">Level</div>
+            <div class="bar-wrap">
+              <div class="bar">
+                <div id="mqBar" class="fill neutral"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">PM2.5 DUST</div>
+
+          <div class="row">
+            <div class="value-block">
+              <div class="value-label">PM2.5</div>
+              <div id="dustPm" class="value-text">----.-</div>
+            </div>
+
+            <div class="value-block">
+              <div class="value-label">Voltage</div>
+              <div id="dustVolt" class="value-text">-.--- V</div>
+            </div>
+          </div>
+
+          <div class="status-row">
+            <div class="value-label">Status</div>
+            <div id="dustStatus" class="badge neutral">---------</div>
+          </div>
+
+          <div class="bar-row">
+            <div class="value-label">Level</div>
+            <div class="bar-wrap">
+              <div class="bar">
+                <div id="dustBar" class="fill neutral"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="climate-card">
+        <div class="climate-grid">
+          <div class="value-block">
+            <div class="value-label">Temperature</div>
+            <div id="temp" class="value-text">--.- C</div>
+          </div>
+
+          <div class="value-block">
+            <div class="value-label">Humidity</div>
+            <div id="hum" class="value-text">--.- %</div>
+          </div>
+
+          <div>
+            <div class="value-label" style="margin-bottom:10px;">DHT Status</div>
+            <div id="dhtStatus" class="badge neutral">CHECK</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer"></div>
+
+      <div class="small-note">
+        Topic: <span id="topicText">airmonitor/data</span> |
+        Last update: <span id="lastUpdate">Waiting...</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MQTT_WS_URL = 'wss://1fd0a0a8829f48de9cd09299d2eaae06.s1.eu.hivemq.cloud:8884/mqtt';
+    const MQTT_USERNAME = 'gerdd';
+    const MQTT_PASSWORD = 'GERALDsalazar07';
+    const MQTT_TOPIC = 'airmonitor/data';
+
+    let client = null;
+    let lastMessageTime = 0;
+
+    function setText(id, value) {
+      document.getElementById(id).textContent = value;
+    }
+
+    function getBadgeClass(status) {
+      const s = String(status || '').toUpperCase();
+
+      if (s === 'GOOD' || s === 'OK' || s === 'ONLINE' || s === 'SAFE') return 'badge good';
+      if (s === 'MODERATE' || s === 'WARMING UP') return 'badge warn';
+      if (s === 'POOR' || s === 'UNHEALTHY') return 'badge orange';
+      if (s === 'DANGER' || s === 'OFFLINE' || s === 'ERROR' || s === 'ALERT' || s === 'CHECK') return 'badge bad';
+      if (s === 'HAZARDOUS' || s === 'VERY BAD') return 'badge purple';
+
+      return 'badge neutral';
+    }
+
+    function getFillClass(status) {
+      const s = String(status || '').toUpperCase();
+
+      if (s === 'GOOD' || s === 'OK') return 'fill good';
+      if (s === 'MODERATE') return 'fill warn';
+      if (s === 'POOR' || s === 'UNHEALTHY') return 'fill orange';
+      if (s === 'DANGER') return 'fill bad';
+      if (s === 'HAZARDOUS' || s === 'VERY BAD') return 'fill purple';
+
+      return 'fill neutral';
+    }
+
+    function setBadge(id, text) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = getBadgeClass(text);
+    }
+
+    function setBar(id, value, max, status) {
+      const el = document.getElementById(id);
+      const safeValue = Math.max(0, Math.min(Number(value) || 0, max));
+      const percent = (safeValue / max) * 100;
+      el.style.width = percent + '%';
+      el.className = getFillClass(status);
+    }
+
+    function formatNum(val, digits, suffix = '') {
+      if (val === null || val === undefined || val === '') return '--';
+      const n = Number(val);
+      if (Number.isNaN(n)) return '--';
+      return n.toFixed(digits) + suffix;
+    }
+
+    function setWiFiIndicator(state) {
+      const el = document.getElementById('wifiIndicator');
+      const text = document.getElementById('wifiText');
+
+      el.classList.remove('online', 'offline', 'connecting', 'error');
+
+      if (state === 'ONLINE') {
+        el.classList.add('online');
+        text.textContent = 'ONLINE';
+      } else if (state === 'CONNECTING') {
+        el.classList.add('connecting');
+        text.textContent = 'CONNECTING';
+      } else if (state === 'ERROR') {
+        el.classList.add('error');
+        text.textContent = 'ERROR';
+      } else {
+        el.classList.add('offline');
+        text.textContent = 'OFFLINE';
+      }
+    }
+
+    function updateSystemStatus(data) {
+      const gas = String(data.mq135_status || '').toUpperCase();
+      const dust = String(data.dust_status || '').toUpperCase();
+
+      let systemText = 'SAFE';
+
+      if (!lastMessageTime) {
+        systemText = 'WARMING UP';
+      } else if (gas === 'DANGER' || dust === 'HAZARDOUS') {
+        systemText = 'ALERT';
+      }
+
+      setBadge('systemBadge', systemText);
+    }
+
+    function updateDashboard(data) {
+      setText('mqRaw', data.mq135_raw ?? '-----');
+      setText('mqVolt', formatNum(data.mq135_voltage, 2, ' V'));
+      setBadge('mqStatus', data.mq135_status || 'UNKNOWN');
+      setBar('mqBar', data.mq135_raw || 0, 4095, data.mq135_status);
+
+      setText('dustPm', formatNum(data.pm25, 1, ' ug/m3'));
+      setText('dustVolt', formatNum(data.dust_voltage, 3, ' V'));
+      setBadge('dustStatus', data.dust_status || 'UNKNOWN');
+      setBar('dustBar', data.pm25 || 0, 4000, data.dust_status);
+
+      if (data.temperature === null || data.temperature === undefined) {
+        setText('temp', 'ERR');
+      } else {
+        setText('temp', formatNum(data.temperature, 1, ' C'));
+      }
+
+      if (data.humidity === null || data.humidity === undefined) {
+        setText('hum', 'ERR');
+      } else {
+        setText('hum', formatNum(data.humidity, 1, ' %'));
+      }
+
+      setBadge('dhtStatus', data.dht_status || 'CHECK');
+
+      lastMessageTime = Date.now();
+
+      const lastUpdateEl = document.getElementById('lastUpdate');
+      lastUpdateEl.textContent = new Date(lastMessageTime).toLocaleTimeString();
+      lastUpdateEl.classList.remove('last-update-live');
+      void lastUpdateEl.offsetWidth;
+      lastUpdateEl.classList.add('last-update-live');
+
+      updateSystemStatus(data);
+    }
+
+    function connectMQTT() {
+      setText('topicText', MQTT_TOPIC);
+      setWiFiIndicator('CONNECTING');
+      setBadge('mqttBadge', 'OFFLINE');
+
+      client = mqtt.connect(MQTT_WS_URL, {
+        username: MQTT_USERNAME,
+        password: MQTT_PASSWORD,
+        reconnectPeriod: 3000,
+        connectTimeout: 10000,
+        clean: true,
+        clientId: 'web-dashboard-' + Math.random().toString(16).slice(2, 10)
+      });
+
+      client.on('connect', () => {
+        setWiFiIndicator('ONLINE');
+        setBadge('mqttBadge', 'ONLINE');
+
+        client.subscribe(MQTT_TOPIC, (err) => {
+          if (err) {
+            setBadge('mqttBadge', 'ERROR');
+            console.error('Subscribe error:', err);
+          }
+        });
+      });
+
+      client.on('reconnect', () => {
+        setWiFiIndicator('CONNECTING');
+        setBadge('mqttBadge', 'OFFLINE');
+      });
+
+      client.on('offline', () => {
+        setWiFiIndicator('OFFLINE');
+        setBadge('mqttBadge', 'OFFLINE');
+      });
+
+      client.on('error', (err) => {
+        setWiFiIndicator('ERROR');
+        setBadge('mqttBadge', 'ERROR');
+        console.error('MQTT error:', err);
+      });
+
+      client.on('message', (topic, message) => {
+        try {
+          const data = JSON.parse(message.toString());
+          updateDashboard(data);
+        } catch (err) {
+          console.error('JSON parse error:', err);
+        }
+      });
+    }
+
+    window.addEventListener('load', connectMQTT);
+  </script>
+</body>
+</html>

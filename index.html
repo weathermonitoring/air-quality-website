@@ -40,6 +40,7 @@
       color: var(--text);
       min-height: 100vh;
       padding: 24px;
+      overflow-x: hidden;
     }
 
     .dashboard {
@@ -54,6 +55,24 @@
       padding: 18px;
       box-shadow: var(--shadow);
       backdrop-filter: blur(10px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .frame::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(72,223,255,0.05), transparent 25%),
+        radial-gradient(circle at 90% 20%, rgba(72,223,255,0.04), transparent 25%);
+      pointer-events: none;
+      animation: frameFloat 8s ease-in-out infinite;
+    }
+
+    @keyframes frameFloat {
+      0%, 100% { transform: translateY(0); opacity: 0.9; }
+      50% { transform: translateY(-4px); opacity: 1; }
     }
 
     .topbar {
@@ -69,6 +88,25 @@
       letter-spacing: 0.5px;
       margin-bottom: 14px;
       box-shadow: inset 0 0 18px rgba(72,223,255,0.08);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .topbar::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -30%;
+      width: 30%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.18), transparent);
+      transform: skewX(-20deg);
+      animation: topbarSweep 3s linear infinite;
+    }
+
+    @keyframes topbarSweep {
+      0% { left: -30%; }
+      100% { left: 130%; }
     }
 
     .status-strip {
@@ -114,6 +152,18 @@
       text-transform: uppercase;
       letter-spacing: 0.5px;
       transition: all 0.25s ease;
+      position: relative;
+      overflow: hidden;
+      transform-origin: center;
+    }
+
+    .badge::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.18), transparent);
+      transform: translateX(-120%);
+      opacity: 0;
     }
 
     .good { background: var(--good); color: #07110a; }
@@ -122,6 +172,73 @@
     .bad { background: var(--bad); color: #fff; }
     .purple { background: var(--purple); color: #fff; }
     .neutral { background: #55697c; color: #fff; }
+
+    .badge.live::after {
+      opacity: 1;
+      animation: badgeSweep 1.5s linear infinite;
+    }
+
+    @keyframes badgeSweep {
+      from { transform: translateX(-120%); }
+      to { transform: translateX(120%); }
+    }
+
+    .badge.pulse-soft {
+      animation: softPulse 1.8s ease-in-out infinite;
+    }
+
+    .badge.pulse-alert {
+      animation: alertPulse 1s ease-in-out infinite;
+    }
+
+    .badge.breathe {
+      animation: breatheGlow 2s ease-in-out infinite;
+    }
+
+    .badge.shake {
+      animation: errorShake 0.45s ease-in-out 2;
+    }
+
+    @keyframes softPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 rgba(255, 216, 77, 0);
+        transform: scale(1);
+      }
+      50% {
+        box-shadow: 0 0 18px rgba(255, 216, 77, 0.45);
+        transform: scale(1.04);
+      }
+    }
+
+    @keyframes alertPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 rgba(255, 77, 77, 0);
+        transform: scale(1);
+      }
+      50% {
+        box-shadow: 0 0 20px rgba(255, 77, 77, 0.65);
+        transform: scale(1.07);
+      }
+    }
+
+    @keyframes breatheGlow {
+      0%, 100% {
+        box-shadow: 0 0 8px rgba(66, 217, 107, 0.18);
+        transform: scale(1);
+      }
+      50% {
+        box-shadow: 0 0 18px rgba(66, 217, 107, 0.45);
+        transform: scale(1.04);
+      }
+    }
+
+    @keyframes errorShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-2px); }
+      40% { transform: translateX(2px); }
+      60% { transform: translateX(-2px); }
+      80% { transform: translateX(2px); }
+    }
 
     .wifi-group {
       align-items: center;
@@ -239,6 +356,22 @@
       box-shadow: var(--shadow);
       position: relative;
       overflow: hidden;
+      animation: cardFloat 5s ease-in-out infinite;
+    }
+
+    .card:nth-child(2) {
+      animation-delay: 0.6s;
+    }
+
+    @keyframes cardFloat {
+      0%, 100% {
+        transform: translateY(0);
+        box-shadow: var(--shadow);
+      }
+      50% {
+        transform: translateY(-3px);
+        box-shadow: 0 22px 44px rgba(0, 0, 0, 0.32);
+      }
     }
 
     .card::after {
@@ -251,6 +384,12 @@
       border-radius: 50%;
       background: radial-gradient(circle, rgba(72,223,255,0.08), transparent 70%);
       pointer-events: none;
+      animation: glowOrbit 5s ease-in-out infinite;
+    }
+
+    @keyframes glowOrbit {
+      0%, 100% { transform: scale(1) translate(0, 0); opacity: 0.8; }
+      50% { transform: scale(1.08) translate(-6px, -6px); opacity: 1; }
     }
 
     .card-title {
@@ -279,6 +418,12 @@
       padding: 12px;
       min-height: 84px;
       border: 1px solid rgba(255,255,255,0.04);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .value-block:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 16px rgba(72,223,255,0.08);
     }
 
     .value-label {
@@ -294,6 +439,26 @@
       font-weight: 800;
       line-height: 1.1;
       word-break: break-word;
+      transition: transform 0.25s ease, text-shadow 0.25s ease;
+    }
+
+    .value-text.updated {
+      animation: valuePop 0.45s ease;
+    }
+
+    @keyframes valuePop {
+      0% {
+        transform: scale(1);
+        text-shadow: none;
+      }
+      45% {
+        transform: scale(1.06);
+        text-shadow: 0 0 12px rgba(72,223,255,0.45);
+      }
+      100% {
+        transform: scale(1);
+        text-shadow: none;
+      }
     }
 
     .status-row,
@@ -330,7 +495,7 @@
       width: 0%;
       height: 100%;
       border-radius: 999px;
-      transition: width 0.4s ease;
+      transition: width 0.55s cubic-bezier(.22,.61,.36,1);
       position: relative;
       overflow: hidden;
     }
@@ -364,6 +529,26 @@
       padding: 14px;
       margin-bottom: 10px;
       box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .climate-card::after {
+      content: '';
+      position: absolute;
+      right: -20px;
+      top: -20px;
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(72,223,255,0.08), transparent 70%);
+      animation: climateGlow 4s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes climateGlow {
+      0%, 100% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.12); opacity: 1; }
     }
 
     .climate-grid {
@@ -377,6 +562,24 @@
       height: 6px;
       background: var(--footer);
       border-radius: 999px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .footer::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -20%;
+      width: 20%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(72,223,255,0.6), transparent);
+      animation: footerSweep 2.5s linear infinite;
+    }
+
+    @keyframes footerSweep {
+      from { left: -20%; }
+      to { left: 120%; }
     }
 
     .small-note {
@@ -452,7 +655,7 @@
       <div class="status-strip">
         <div class="status-group">
           <div class="label">System</div>
-          <div id="systemBadge" class="badge warn">WARMING UP</div>
+          <div id="systemBadge" class="badge warn pulse-soft live">WARMING UP</div>
         </div>
 
         <div class="status-group wifi-group">
@@ -578,11 +781,19 @@
       document.getElementById(id).textContent = value;
     }
 
+    function animateValue(id, value) {
+      const el = document.getElementById(id);
+      el.textContent = value;
+      el.classList.remove('updated');
+      void el.offsetWidth;
+      el.classList.add('updated');
+    }
+
     function getBadgeClass(status) {
       const s = String(status || '').toUpperCase();
 
       if (s === 'GOOD' || s === 'OK' || s === 'ONLINE' || s === 'SAFE') return 'badge good';
-      if (s === 'MODERATE' || s === 'WARMING UP') return 'badge warn';
+      if (s === 'MODERATE' || s === 'WARMING UP' || s === 'CONNECTING') return 'badge warn';
       if (s === 'POOR' || s === 'UNHEALTHY') return 'badge orange';
       if (s === 'DANGER' || s === 'OFFLINE' || s === 'ERROR' || s === 'ALERT' || s === 'CHECK') return 'badge bad';
       if (s === 'HAZARDOUS' || s === 'VERY BAD') return 'badge purple';
@@ -602,10 +813,15 @@
       return 'fill neutral';
     }
 
-    function setBadge(id, text) {
+    function setBadge(id, text, effect = '') {
       const el = document.getElementById(id);
       el.textContent = text;
       el.className = getBadgeClass(text);
+
+      if (effect) {
+        const effects = effect.split(' ').filter(Boolean);
+        effects.forEach(cls => el.classList.add(cls));
+      }
     }
 
     function setBar(id, value, max, status) {
@@ -649,40 +865,55 @@
       const dust = String(data.dust_status || '').toUpperCase();
 
       let systemText = 'SAFE';
+      let effect = 'breathe live';
 
       if (!lastMessageTime) {
         systemText = 'WARMING UP';
-      } else if (gas === 'DANGER' || dust === 'HAZARDOUS') {
+        effect = 'pulse-soft live';
+      } else if (
+        gas === 'DANGER' ||
+        gas === 'HAZARDOUS' ||
+        gas === 'VERY BAD' ||
+        dust === 'DANGER' ||
+        dust === 'HAZARDOUS' ||
+        dust === 'VERY BAD'
+      ) {
         systemText = 'ALERT';
+        effect = 'pulse-alert live';
       }
 
-      setBadge('systemBadge', systemText);
+      setBadge('systemBadge', systemText, effect);
     }
 
     function updateDashboard(data) {
-      setText('mqRaw', data.mq135_raw ?? '-----');
-      setText('mqVolt', formatNum(data.mq135_voltage, 2, ' V'));
+      animateValue('mqRaw', data.mq135_raw ?? '-----');
+      animateValue('mqVolt', formatNum(data.mq135_voltage, 2, ' V'));
       setBadge('mqStatus', data.mq135_status || 'UNKNOWN');
       setBar('mqBar', data.mq135_raw || 0, 4095, data.mq135_status);
 
-      setText('dustPm', formatNum(data.pm25, 1, ' ug/m3'));
-      setText('dustVolt', formatNum(data.dust_voltage, 3, ' V'));
+      animateValue('dustPm', formatNum(data.pm25, 1, ' ug/m3'));
+      animateValue('dustVolt', formatNum(data.dust_voltage, 3, ' V'));
       setBadge('dustStatus', data.dust_status || 'UNKNOWN');
       setBar('dustBar', data.pm25 || 0, 4000, data.dust_status);
 
       if (data.temperature === null || data.temperature === undefined) {
-        setText('temp', 'ERR');
+        animateValue('temp', 'ERR');
       } else {
-        setText('temp', formatNum(data.temperature, 1, ' C'));
+        animateValue('temp', formatNum(data.temperature, 1, ' C'));
       }
 
       if (data.humidity === null || data.humidity === undefined) {
-        setText('hum', 'ERR');
+        animateValue('hum', 'ERR');
       } else {
-        setText('hum', formatNum(data.humidity, 1, ' %'));
+        animateValue('hum', formatNum(data.humidity, 1, ' %'));
       }
 
-      setBadge('dhtStatus', data.dht_status || 'CHECK');
+      const dhtText = data.dht_status || 'CHECK';
+      const dhtEffect = (String(dhtText).toUpperCase() === 'CHECK' || String(dhtText).toUpperCase() === 'ERROR')
+        ? 'pulse-soft'
+        : 'breathe';
+
+      setBadge('dhtStatus', dhtText, dhtEffect);
 
       lastMessageTime = Date.now();
 
@@ -695,10 +926,24 @@
       updateSystemStatus(data);
     }
 
+    function setMQTTState(state) {
+      const s = String(state || '').toUpperCase();
+
+      if (s === 'ONLINE') {
+        setBadge('mqttBadge', 'ONLINE', 'breathe live');
+      } else if (s === 'CONNECTING') {
+        setBadge('mqttBadge', 'CONNECTING', 'pulse-soft live');
+      } else if (s === 'ERROR') {
+        setBadge('mqttBadge', 'ERROR', 'shake');
+      } else {
+        setBadge('mqttBadge', 'OFFLINE');
+      }
+    }
+
     function connectMQTT() {
       setText('topicText', MQTT_TOPIC);
       setWiFiIndicator('CONNECTING');
-      setBadge('mqttBadge', 'OFFLINE');
+      setMQTTState('CONNECTING');
 
       client = mqtt.connect(MQTT_WS_URL, {
         username: MQTT_USERNAME,
@@ -711,11 +956,11 @@
 
       client.on('connect', () => {
         setWiFiIndicator('ONLINE');
-        setBadge('mqttBadge', 'ONLINE');
+        setMQTTState('ONLINE');
 
         client.subscribe(MQTT_TOPIC, (err) => {
           if (err) {
-            setBadge('mqttBadge', 'ERROR');
+            setMQTTState('ERROR');
             console.error('Subscribe error:', err);
           }
         });
@@ -723,17 +968,22 @@
 
       client.on('reconnect', () => {
         setWiFiIndicator('CONNECTING');
-        setBadge('mqttBadge', 'OFFLINE');
+        setMQTTState('CONNECTING');
       });
 
       client.on('offline', () => {
         setWiFiIndicator('OFFLINE');
-        setBadge('mqttBadge', 'OFFLINE');
+        setMQTTState('OFFLINE');
+      });
+
+      client.on('close', () => {
+        setWiFiIndicator('OFFLINE');
+        setMQTTState('OFFLINE');
       });
 
       client.on('error', (err) => {
         setWiFiIndicator('ERROR');
-        setBadge('mqttBadge', 'ERROR');
+        setMQTTState('ERROR');
         console.error('MQTT error:', err);
       });
 
